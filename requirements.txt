@@ -1,0 +1,5 @@
+streamlit>=1.40
+pymupdf>=1.24
+pandas>=2.2
+gspread>=6.1
+google-auth>=2.35

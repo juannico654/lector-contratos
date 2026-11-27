@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Lee, revisa y registra información contractual en Google Sheets."
+    />
+    <title>Gestión de contratos</title>
+    <link rel="stylesheet" href="./styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="./config.js"></script>
+    <script type="module" src="./app.js"></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="hero">
+        <div class="hero-topline">
+          <div class="brand-mark" aria-hidden="true">C</div>
+          <span class="eyebrow">COPservir · gestión documental</span>
+          <span class="privacy-pill"><span></span> Procesamiento local</span>
+        </div>
+        <h1>Gestión de contratos</h1>
+        <p>
+          Extrae información, aplica filtros y revisa cada dato antes de
+          guardarlo en tu hoja de cálculo.
+        </p>
+      </header>
+
+      <section class="workflow-grid" aria-label="Proceso">
+        <article class="workflow-card">
+          <span class="step-number">01</span>
+          <div><strong>Selecciona</strong><small>PDF desde tu equipo</small></div>
+        </article>
+        <article class="workflow-card">
+          <span class="step-number">02</span>
+          <div><strong>Revisa</strong><small>Filtra y corrige campos</small></div>
+        </article>
+        <article class="workflow-card">
+          <span class="step-number">03</span>
+          <div><strong>Registra</strong><small>Envía solo lo seleccionado</small></div>
+        </article>
+      </section>
+
+      <div class="main-grid">
+        <section class="panel source-panel" aria-labelledby="source-title">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">PASO 1</span>
+              <h2 id="source-title">Contratos de origen</h2>
+            </div>
+            <span class="file-count" id="file-count">0 archivos</span>
+          </div>
+          <label class="dropzone" id="dropzone" for="pdf-input">
+            <input id="pdf-input" type="file" accept="application/pdf,.pdf" multiple />
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <strong>Arrastra los PDF aquí</strong>
+            <span>o <u>selecciónalos desde tu equipo</u></span>
+            <small>Los documentos se leen en este navegador; no se suben a un servidor.</small>
+          </label>
+          <ul class="file-list" id="file-list" aria-live="polite"></ul>
+          <button class="button button-secondary drive-button" id="drive-button" type="button" disabled>
+            Elegir PDF desde Google Drive
+          </button>
+          <p class="helper-text drive-helper">
+            Los archivos seleccionados se descargan temporalmente en este navegador.
+          </p>
+          <div class="panel-actions">
+            <button class="button button-primary" id="analyze-button" disabled>
+              Analizar contratos <span aria-hidden="true">→</span>
+            </button>
+            <button class="button button-quiet" id="clear-files-button" disabled>
+              Limpiar
+            </button>
+          </div>
+        </section>
+
+        <section class="panel destination-panel" aria-labelledby="destination-title">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">DESTINO</span>
+              <h2 id="destination-title">Google Sheets</h2>
+            </div>
+            <button
+              class="connection-badge"
+              id="connection-badge"
+              type="button"
+              aria-label="Estado de conexión con Google"
+              disabled
+            >
+              Sin conectar
+            </button>
+          </div>
+          <label class="field-label" for="sheet-url">Enlace o ID de la hoja</label>
+          <input
+            class="text-input"
+            id="sheet-url"
+            type="url"
+            placeholder="https://docs.google.com/spreadsheets/d/..."
+            autocomplete="url"
+          />
+          <label class="field-label" for="worksheet-name">Pestaña destino</label>
+          <input
+            class="text-input"
+            id="worksheet-name"
+            type="text"
+            value="Contratos"
+            maxlength="100"
+          />
+          <button class="button button-secondary" id="google-button">
+            <span class="google-g" aria-hidden="true">G</span>
+            Conectar con Google
+          </button>
+          <p class="helper-text">
+            Inicia sesión con una cuenta que tenga permiso de edición en la hoja.
+            No se necesita archivo de cuenta de servicio.
+          </p>
+        </section>
+      </div>
+
+      <div class="notice notice-info" id="config-notice" role="status">
+        Para conectar Google, configura el OAuth Client ID de tu dominio en
+        <code>config.js</code>.
+      </div>
+      <div class="status-message" id="status-message" role="status" aria-live="polite" hidden></div>
+
+      <section class="results-section" id="results-section" hidden>
+        <div class="results-header">
+          <div>
+            <span class="section-kicker">PASO 2</span>
+            <h2>Resultados extraídos</h2>
+            <p class="section-description">
+              Los campos son editables. Comprueba especialmente fechas, renovaciones y estado.
+            </p>
+          </div>
+          <div class="results-summary" id="results-summary"></div>
+        </div>
+
+        <section class="panel filter-panel" aria-labelledby="filter-title">
+          <div class="panel-heading">
+            <div>
+              <span class="section-kicker">BÚSQUEDA Y SELECCIÓN</span>
+              <h2 id="filter-title">Aplicar filtros</h2>
+            </div>
+            <span class="file-count" id="visible-count">0 visibles</span>
+          </div>
+          <div class="filter-grid">
+            <label>
+              <span class="field-label">Buscar</span>
+              <input
+                class="text-input"
+                id="search-filter"
+                type="search"
+                placeholder="Empresa, objeto, contrato..."
+              />
+            </label>
+            <label>
+              <span class="field-label">Contratista</span>
+              <select class="text-input" id="contractor-filter">
+                <option value="Todos">Todos</option>
+              </select>
+            </label>
+            <label>
+              <span class="field-label">Estado</span>
+              <select class="text-input" id="status-filter">
+                <option>Todos</option>
+                <option>Por verificar</option>
+                <option>Terminado</option>
+                <option>En curso</option>
+              </select>
+            </label>
+            <button class="button button-secondary" id="apply-filters-button">
+              Aplicar filtros
+            </button>
+          </div>
+          <div class="selection-actions">
+            <button class="text-button" id="select-visible-button">Seleccionar visibles</button>
+            <button class="text-button" id="deselect-visible-button">Deseleccionar visibles</button>
+          </div>
+        </section>
+
+        <div class="table-toolbar">
+          <span id="selection-count">0 seleccionados para envío</span>
+          <button class="button button-primary" id="send-button" disabled>
+            Enviar selección a Sheets <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+        <div class="table-frame">
+          <table class="contract-table">
+            <thead id="table-head"></thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+        <p class="table-hint">
+          Consejo: usa la barra horizontal de la tabla para revisar todos los campos.
+          Una selección de una sola fila enviará únicamente esa fila.
+        </p>
+      </section>
+
+      <footer>
+        <span>Los PDF permanecen en tu equipo.</span>
+        <span>Solo los registros seleccionados se comparten con Google Sheets.</span>
+      </footer>
+    </main>
+  </body>
+</html>

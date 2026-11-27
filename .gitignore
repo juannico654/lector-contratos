@@ -1,0 +1,11 @@
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.py[cod]
+.streamlit/secrets.toml
+credentials*.json
+copservir-reportes-00a2743300c3.json
+PDFs/
+*.pdf
+web/config.js

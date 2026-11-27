@@ -1,0 +1,43 @@
+{
+  "name": "lector-contratos-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lector local de contratos para Google Sheets",
+  "main": "desktop/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test web/tests/*.test.js desktop/*.test.cjs",
+    "dist:win": "electron-builder --win nsis",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:linux": "electron-builder --linux AppImage"
+  },
+  "build": {
+    "appId": "co.copservir.lectorcontratos",
+    "productName": "Lector de contratos",
+    "asar": true,
+    "files": [
+      "desktop/**/*",
+      "web/**/*",
+      "!web/package.json",
+      "!web/tests/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Office"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.0.12"
+  }
+}
