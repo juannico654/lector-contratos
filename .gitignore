@@ -9,3 +9,5 @@ copservir-reportes-00a2743300c3.json
 PDFs/
 *.pdf
 web/config.js
+desktop/backend-config.json
+*.traineddata

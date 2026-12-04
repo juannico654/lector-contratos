@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   FIELDS,
+  NOT_STATED,
   classifyStatus,
   extractContract,
   filterContracts,
@@ -191,8 +192,276 @@ test("keeps unfamiliar readable contracts available for manual review", () => {
     "CONTRATO DE SERVICIOS TECNICOS ENTRE COPSERVIR Y PROVEEDOR NUEVO.",
     "contrato-nuevo.pdf",
   );
-  assert.match(record.Objeto, /contrato nuevo/);
+  assert.equal(record.Objeto, NOT_STATED);
   assert.match(record.Observaciones, /revisión manual/);
+  assert.match(record.Observaciones, /contrato-nuevo\.pdf/);
+});
+
+test("extracts labelled fields from an unfamiliar contract without guessing missing values", () => {
+  const record = extractContract(
+    `CONTRATO DE PRESTACIÓN DE SERVICIOS
+Contratista: Fumigaciones Ejemplo S.A.S.
+Contratante: Copservir
+Objeto: Control integrado de plagas en sedes.
+Fecha de inicio: 5 de marzo de 2025
+Fecha de terminación: 05/03/2026
+Valor total: $1.250.000`,
+    "fumigaciones.pdf",
+  );
+  assert.equal(record["Contratista"], "Fumigaciones Ejemplo S.A.S.");
+  assert.equal(record["Contratante"], "Cooperativa Multiactiva de Servicios Solidarios Copservir Ltda.");
+  assert.equal(record["Objeto"], "Control integrado de plagas en sedes.");
+  assert.equal(record["Fecha inicio"], "05/03/2025");
+  assert.equal(record["Fecha Terminación"], "05/03/2026");
+  assert.equal(record["Vigencia"], "Del 05/03/2025 al 05/03/2026.");
+  assert.equal(record["Valor del Contrato"], "$1.250.000");
+  assert.equal(record["Condición Renovación"], NOT_STATED);
+});
+
+test("extracts common generic fields from labels with or without punctuation", () => {
+  const record = extractContract(
+    `CONTRATO No. genera
+Contratista
+Fumigaciones Ejemplo S.A.S.
+Contratante: Copservir
+Objeto
+Control integrado de plagas en sedes.
+Vigencia: 12 meses
+Fecha de inicio 15/01/2025
+Fecha de terminación
+15/01/2026
+Condición de cancelación: Terminación anticipada con aviso escrito.
+Renovación automática: No aplica.
+Adiciones: No se registran.
+Prórrogas: No aplican.
+Supervisor: María Pérez.
+Valor total: $1.250.000`,
+    "fumigaciones.pdf",
+  );
+  assert.equal(record["N° Contrato"], NOT_STATED);
+  assert.equal(record["Contratista"], "Fumigaciones Ejemplo S.A.S.");
+  assert.equal(record["Vigencia"], "12 meses");
+  assert.equal(record["Objeto"], "Control integrado de plagas en sedes.");
+  assert.equal(record["Fecha inicio"], "15/01/2025");
+  assert.equal(record["Fecha Terminación"], "15/01/2026");
+  assert.equal(
+    record["Condición Cancelación"],
+    "Terminación anticipada con aviso escrito.",
+  );
+  assert.equal(record["Condición Renovación"], "No aplica.");
+  assert.equal(record["Adiciones"], "No se registran.");
+  assert.equal(record["Prorrogas"], "No aplican.");
+  assert.equal(record["Supervisor"], "María Pérez.");
+});
+
+test("derives the end date from the contract term, not the signature day", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+EL CONTRATANTE acuerda con JUAN MANUEL GARCIA QUINTERO, representante |
+| legal de COLPLAGAS LTDA., sociedad que se denominará EL CONTRATISTA.
+- PRIMERA, OBJETO: Servicio de fumigación en las sedes.
+- SEGUNDA.- DURACION: El contrato tendrá vigencia DOCE (12) meses, contados a partir de su suscripción.
+En constancia se firma en Bogotá, a los 13 días del mes de: Octubre de 2017.`,
+    "fumigacion.pdf",
+  );
+  assert.equal(record["Contratista"], "COLPLAGAS LTDA.");
+  assert.equal(record["Objeto"], "Servicio de fumigación en las sedes.");
+  assert.equal(record["Fecha inicio"], "13/10/2017");
+  assert.equal(record["Fecha Terminación"], "13/10/2018");
+});
+
+test("extracts explicit term start and end dates from English and Spanish clauses", () => {
+  const english = extractContract(
+    "AGREEMENT COL-10003376-000 TERM START: 02-Dec-2025 TERM END: 01-Jun-2026",
+    "park-place.pdf",
+  );
+  assert.equal(english["Fecha inicio"], "02/12/2025.");
+  assert.equal(english["Fecha Terminación"], "01/06/2026.");
+
+  const spanish = extractContract(
+    `CONTRATO DE SERVICIOS
+Iniciando el 5 de septiembre del año 2025 y hasta el 05 de marzo de 2026.
+El costo total del proyecto es mensual.`,
+    "periodo.pdf",
+  );
+  assert.equal(spanish["Fecha inicio"], "05/09/2025");
+  assert.equal(spanish["Fecha Terminación"], "05/03/2026");
+});
+
+test("extracts contractor NIT, representative, CC and signers", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+Nombre o razón social: Fumigaciones Ejemplo S.A.S.
+NIT: 900.123.456-7
+Representante Legal: María Pérez Gómez
+CC 52.123.456
+FIRMANTES:
+María Pérez Gómez - Contratante
+Carlos Ruiz - Contratista
+`,
+    "identificacion.pdf",
+  );
+  assert.equal(record["NIT del Contratista"], "900.123.456-7");
+  assert.equal(record["Representante"], "María Pérez Gómez");
+  assert.equal(record["CC Representante"], "52.123.456");
+  assert.match(record["Firmantes"], /María Pérez Gómez|Carlos Ruiz/);
+});
+
+test("extracts compact OCR dates and avoids selecting a single IVA digit", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS - CONTROL DE PLAGAS
+RENTOKIL INITIAL COLOMBIA SAS FUMIGAX SAS
+FECHA INICIO ACUERDO: 28DE JULIODE2025
+Valor anual del contrato: $76.164.776 +1VA
+TERCERA. DURACION: doce (12) meses desde la firma y ejecución del primer servicio.`,
+    "rentokil-ocr.pdf",
+  );
+  assert.equal(record["Fecha inicio"], "28/07/2025");
+  assert.equal(record["Valor del Contrato"], "$76.164.776 COP anuales + IVA.");
+});
+
+test("extracts a date range stated on the vigencia label", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+Contratista: Fumigaciones Ejemplo S.A.S.
+Vigencia: del 15/01/2025 al 15/01/2026.
+Objeto: Control integrado de plagas.`,
+    "vigencia-rango.pdf",
+  );
+  assert.equal(record["Fecha inicio"], "15/01/2025");
+  assert.equal(record["Fecha Terminación"], "15/01/2026");
+});
+
+test("does not calculate an end date when the term also depends on the first service", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+SEGUNDA.- DURACION: El plazo será de doce (12) meses desde la firma y ejecución del primer servicio.
+En constancia se firma en Bogotá, a los 13 días del mes de octubre de 2017.`,
+    "fumigacion.pdf",
+  );
+  assert.equal(record["Fecha inicio"], NOT_STATED);
+  assert.equal(record["Fecha Terminación"], NOT_STATED);
+  assert.match(record["Observaciones"], /primer servicio/i);
+});
+
+test("does not calculate the end date before a first-service start condition is confirmed", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+Fecha inicio acuerdo: 28 de julio de 2025
+Vigencia: 12 meses contados desde la firma y ejecución del primer servicio.
+En constancia se firma el 28 de julio de 2025.`,
+    "fumigacion.pdf",
+  );
+  assert.equal(record["Fecha inicio"], "28/07/2025");
+  assert.equal(record["Fecha Terminación"], NOT_STATED);
+  assert.match(record["Observaciones"], /no se calculó la fecha de terminación/i);
+});
+
+test("prefers an explicitly labelled contractor company and reads amounts across a line break", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+NOMBRE O RAZÓN SOCIAL: Fumigax SAS — — — texto OCR
+NOMBRE O RAZÓN SOCIAL: Copservir Ltda.
+Valor anual del contrato: $
+76.164.776 + IVA`,
+    "fumigacion.pdf",
+  );
+  assert.equal(record["Contratista"], "Fumigax SAS");
+  assert.equal(record["Valor del Contrato"], "$76.164.776 (valor anual)");
+});
+
+test("extracts labelled facts and conditions from a scanned Rentokil agreement", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS - CONTROL DE PLAGAS
+RENTOKIL INITIAL COLOMBIA SAS, grupo FUMIGAX SAS.
+NOMBRE O RAZÓN SOCIAL: FumiGAxsas
+NOMBRE DEL REPRESENTANTE LEGAL: LIBIA RODRIGUEZ
+NOMBRE O RAZÓN SOCIAL: COPSERVIR LTDA.
+NOMBRE DEL REPRESENTANTE LEGAL: YOBANY MONTILLA MEZA o
+FECHA INICIO ACUERDO: 28DE JULIODE2025
+Duración del Acuerdo (meses): 12 MESES
+Valor anual del contrato: $76.164.776 +1VA
+ANEXO 1: Propuesta comercial control de plagas
+ANEXO 2: Sedes y valores
+PRIMERA. OBJETO: Servicios de control de plagas en las instalaciones del Contratante.
+TERCERA. DURACIÓN: El término será de doce (12) meses desde la fecha de firma y ejecución del primer servicio contratado. Al término, se entenderá prorrogado por un periodo de un (1) año, salvo que alguna de las Partes comunique por escrito con treinta (30) días de anticipación su deseo de no prorrogarlo.
+DÉCIMA CUARTA - TERMINACIÓN: El Contrato terminará por las siguientes causales: por mutuo acuerdo de las partes; por incumplimiento del Contratante; por incumplimiento grave del Contratista si no subsana en al menos treinta (30) días hábiles; por decisión del Contratante de terminar de manera unilateral con causa justificada y aviso por escrito con treinta (30) días de anticipación. Sin causa justificada, debe pagar los Servicios Adicionales, Insumos y Repuestos de los meses pendientes.`,
+    "2025-07-28 Acuerdo de servicios Rentokil.pdf",
+    { ocrPages: 4 },
+  );
+
+  assert.equal(record["Contratista"], "Fumigax S.A.S.");
+  assert.equal(record["N° Contrato"], NOT_STATED);
+  assert.equal(
+    record["Vigencia"],
+    "12 meses desde la firma y la ejecución del primer servicio. Prórroga automática por periodos de un año, salvo aviso escrito con 30 días de anticipación.",
+  );
+  assert.equal(
+    record["Objeto"],
+    "Servicio de control de plagas descrito en la propuesta comercial y los anexos.",
+  );
+  assert.equal(record["Fecha inicio"], "28/07/2025");
+  assert.equal(
+    record["Fecha Terminación"],
+    "No determinada: depende de la fecha de ejecución del primer servicio.",
+  );
+  assert.match(
+    record["Condición Cancelación"],
+    /causa justificada y aviso escrito de 30 días/i,
+  );
+  assert.match(record["Condición Cancelación"], /30 días hábiles/i);
+  assert.match(record["Condición Cancelación"], /sin causa justificada/i);
+  assert.equal(
+    record["Condición Renovación"],
+    "Automática por periodos de un año, salvo aviso escrito con 30 días de anticipación.",
+  );
+  assert.match(
+    record["Adiciones"],
+    /Anexo 1: propuesta comercial; Anexo 2: sedes y valores/,
+  );
+  assert.equal(record["Prorrogas"], record["Condición Renovación"]);
+  assert.equal(record["Valor del Contrato"], "$76.164.776 COP anuales + IVA.");
+  assert.match(
+    record["Supervisor"],
+    /YOBANY MONTILLA MEZA figura como representante legal/,
+  );
+  assert.match(
+    record["Observaciones"],
+    /depende de cuándo se ejecutó el primer servicio/i,
+  );
+});
+
+test("extracts a contractor company when OCR places the representative first", () => {
+  const record = extractContract(
+    `CONTRATO DE SERVICIOS
+Entre nosotros COPSERVIR LTDA., quien se denominará EL CONTRATANTE, y RAMON BETANCOURT ORDOÑEZ- FUMISERVICIOS BORE identificado con | "el NIT 76.313.220-4 quien se denominará EL CONTRATISTA.`,
+    "fumigacion.pdf",
+  );
+  assert.equal(record["Contratista"], "FUMISERVICIOS BORE");
+});
+
+test("accepts a structured contract number only when it contains digits", () => {
+  const record = extractContract(
+    "CONTRATO No. FUM-2025-01. Contrato de fumigación.",
+    "fumigaciones.pdf",
+  );
+  assert.equal(record["N° Contrato"], "FUM-2025-01");
+});
+
+test("keeps an unreadable PDF in the review flow with empty fields instead of rejecting it", () => {
+  const record = extractContract("", "escaneado.pdf", { ocrPages: 2 });
+  assert.equal(Object.keys(record).length, FIELDS.length);
+  assert.match(record.Observaciones, /archivo fue cargado/i);
+  assert.match(record.Observaciones, /OCR local aplicado en 2 páginas/);
+});
+
+test("does not mistake ordinary contract prose for labelled party or object fields", () => {
+  const record = extractContract(
+    "CONTRATO DE SERVICIOS. El contratista deberá mantener el servicio y cumplir el objeto del contrato.",
+    "prosa.pdf",
+  );
+  assert.equal(record["Contratista"], NOT_STATED);
+  assert.equal(record["Objeto"], NOT_STATED);
 });
 
 test("filters to the chosen contractor and status, including a single row", () => {

@@ -18,10 +18,14 @@ FIELDS = [
     "Fecha Terminación",
     "Condición Cancelación",
     "Condición Renovación",
-    "Adicciones",
+    "Adiciones",
     "Prorrogas",
     "Valor del Contrato",
     "Supervisor",
+    "NIT del Contratista",
+    "Representante",
+    "CC Representante",
+    "Firmantes",
     "Estado Actual",
     "Observaciones",
 ]
@@ -66,6 +70,48 @@ def extract_contract(text: str, source_name: str) -> dict[str, str]:
         raise UnsupportedContractError(
             "El PDF no corresponde a CityData, Rebaja Plus o soporte IT Globers."
         )
+
+    nit_match = re.search(
+        r"\b(?:nit|n[ií]t)\s*(?:no\.?|n[°º]\.?|numero|nro\.?)?\s*[:=-]?\s*"
+        r"([0-9][0-9.\s-]{5,14}[0-9])",
+        text,
+        flags=re.IGNORECASE,
+    )
+    representative_match = re.search(
+        r"(?:nombre\s+del\s+)?representante\s+(?:legal|autorizado)[^:\n]{0,30}"
+        r"[:=-]\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑa-záéíóúñ.\s]{4,70})",
+        text,
+        flags=re.IGNORECASE,
+    )
+    cc_match = re.search(
+        r"\b(?:cc|c[.]?\s*c[.]?|cedula(?:\s+de\s+ciudadania)?|documento\s+de\s+identidad)"
+        r"\s*[:=-]?\s*([0-9][0-9.\s-]{5,13}[0-9])",
+        text,
+        flags=re.IGNORECASE,
+    )
+    firmantes_match = re.search(
+        r"\bfirmantes?\s*[:=-]\s*(.+?)(?=\b(?:anexo|clausula|vigencia|objeto|valor|terminacion)\b|$)",
+        text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    firmantes = ""
+    if firmantes_match:
+        names = re.findall(
+            r"([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ. ]{4,70}?)(?:\s+-[^,\n]*)?",
+            firmantes_match.group(1),
+        )
+        firmantes = "; ".join(dict.fromkeys(name.strip() for name in names if name.strip()))
+
+    record["NIT del Contratista"] = (
+        re.sub(r"\s+", "", nit_match.group(1)) if nit_match else NOT_STATED
+    )
+    record["Representante"] = (
+        representative_match.group(1).strip() if representative_match else NOT_STATED
+    )
+    record["CC Representante"] = (
+        re.sub(r"\s+", "", cc_match.group(1)) if cc_match else NOT_STATED
+    )
+    record["Firmantes"] = firmantes or NOT_STATED
 
     record["Observaciones"] = (
         f'{record["Observaciones"]} Archivo fuente: {source_name}'
@@ -172,7 +218,7 @@ def _citydata_record(text: str) -> dict[str, str]:
                 "Renovación automática por el mismo periodo, salvo solicitud escrita "
                 "de suspensión de Copservir con 60 días calendario de anticipación."
             ),
-            "Adicciones": (
+            "Adiciones": (
                 "Las modificaciones requieren un otrosí firmado por ambas partes; "
                 "no se adjunta un otrosí en este PDF."
             ),
@@ -267,7 +313,7 @@ def _rebaja_plus_record(text: str) -> dict[str, str]:
                 "prórroga con al menos 2 meses de anticipación. El valor se "
                 "reajusta según el IPC del año anterior."
             ),
-            "Adicciones": (
+            "Adiciones": (
                 "No se adjuntan adiciones. Las postventas, ampliaciones, "
                 "disminuciones o traslados requieren una nueva orden de servicio."
             ),
@@ -356,7 +402,7 @@ def _itglobers_record(text: str, source_name: str) -> dict[str, str]:
                 "No se identifica una renovación automática; cualquier extensión "
                 "debe confirmarse mediante acuerdo u orden posterior."
             ),
-            "Adicciones": (
+            "Adiciones": (
                 "Las modificaciones o adiciones a los anexos requieren acuerdo "
                 "entre las partes; no se adjunta una adición."
             ),

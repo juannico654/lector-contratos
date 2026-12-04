@@ -5,7 +5,7 @@
   "description": "Lector local de contratos para Google Sheets",
   "main": "desktop/main.cjs",
   "scripts": {
-    "start": "electron .",
+    "start": "node desktop/server.cjs",
     "test": "node --test web/tests/*.test.js desktop/*.test.cjs",
     "dist:win": "electron-builder --win nsis",
     "dist:mac": "electron-builder --mac dmg",
@@ -17,6 +17,7 @@
     "asar": true,
     "files": [
       "desktop/**/*",
+      "desktop/backend-config.json",
       "web/**/*",
       "!web/package.json",
       "!web/tests/**",
@@ -39,5 +40,8 @@
   "devDependencies": {
     "electron": "^45.5.0",
     "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "tesseract.js": "7.0.0"
   }
 }

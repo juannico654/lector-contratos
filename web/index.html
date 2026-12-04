@@ -20,6 +20,21 @@
           <div class="brand-mark" aria-hidden="true">C</div>
           <span class="eyebrow">COPservir · gestión documental</span>
           <span class="privacy-pill"><span></span> Procesamiento local</span>
+          <div class="google-controls">
+            <button
+              class="connection-badge"
+              id="connection-badge"
+              type="button"
+              aria-label="Estado de conexión con Google"
+              disabled
+            >
+              Sin conectar
+            </button>
+            <button class="button button-secondary" id="google-button" type="button">
+              <span class="google-g" aria-hidden="true">G</span>
+              Conectar con Google
+            </button>
+          </div>
         </div>
         <h1>Gestión de contratos</h1>
         <p>
@@ -55,16 +70,32 @@
           <label class="dropzone" id="dropzone" for="pdf-input">
             <input id="pdf-input" type="file" accept="application/pdf,.pdf" multiple />
             <span class="upload-icon" aria-hidden="true">↑</span>
-            <strong>Arrastra los PDF aquí</strong>
+            <strong>Arrastra PDF o carpetas aquí</strong>
             <span>o <u>selecciónalos desde tu equipo</u></span>
-            <small>Los documentos se leen en este navegador; no se suben a un servidor.</small>
+            <small>Se agregan los PDF de la carpeta y sus subcarpetas. Los archivos se leen en este navegador.</small>
           </label>
+          <div class="local-load-actions">
+            <button class="button button-secondary" id="folder-button" type="button">
+              Seleccionar carpeta local
+            </button>
+            <input
+              id="folder-input"
+              type="file"
+              accept="application/pdf,.pdf"
+              multiple
+              webkitdirectory
+              directory
+              hidden
+            />
+            <span>Se agregan los PDF de esa carpeta. Puedes elegir varios archivos o carpetas.</span>
+          </div>
           <ul class="file-list" id="file-list" aria-live="polite"></ul>
           <button class="button button-secondary drive-button" id="drive-button" type="button" disabled>
-            Elegir PDF desde Google Drive
+            Elegir PDF o carpeta desde Google Drive
           </button>
           <p class="helper-text drive-helper">
-            Los archivos seleccionados se descargan temporalmente en este navegador.
+            Explora Mi unidad o Compartido conmigo. Los PDF que selecciones se
+            descargan temporalmente en este navegador.
           </p>
           <div class="panel-actions">
             <button class="button button-primary" id="analyze-button" disabled>
@@ -75,48 +106,6 @@
             </button>
           </div>
         </section>
-
-        <section class="panel destination-panel" aria-labelledby="destination-title">
-          <div class="panel-heading">
-            <div>
-              <span class="section-kicker">DESTINO</span>
-              <h2 id="destination-title">Google Sheets</h2>
-            </div>
-            <button
-              class="connection-badge"
-              id="connection-badge"
-              type="button"
-              aria-label="Estado de conexión con Google"
-              disabled
-            >
-              Sin conectar
-            </button>
-          </div>
-          <label class="field-label" for="sheet-url">Enlace o ID de la hoja</label>
-          <input
-            class="text-input"
-            id="sheet-url"
-            type="url"
-            placeholder="https://docs.google.com/spreadsheets/d/..."
-            autocomplete="url"
-          />
-          <label class="field-label" for="worksheet-name">Pestaña destino</label>
-          <input
-            class="text-input"
-            id="worksheet-name"
-            type="text"
-            value="Contratos"
-            maxlength="100"
-          />
-          <button class="button button-secondary" id="google-button">
-            <span class="google-g" aria-hidden="true">G</span>
-            Conectar con Google
-          </button>
-          <p class="helper-text">
-            Inicia sesión con una cuenta que tenga permiso de edición en la hoja.
-            No se necesita archivo de cuenta de servicio.
-          </p>
-        </section>
       </div>
 
       <div class="notice notice-info" id="config-notice" role="status">
@@ -124,6 +113,62 @@
         <code>config.js</code>.
       </div>
       <div class="status-message" id="status-message" role="status" aria-live="polite" hidden></div>
+
+      <dialog class="drive-dialog" id="drive-dialog" aria-labelledby="drive-dialog-title">
+        <div class="drive-dialog-header">
+          <div>
+            <span class="section-kicker">GOOGLE DRIVE</span>
+            <h2 id="drive-dialog-title">Seleccionar archivos</h2>
+          </div>
+          <button class="drive-dialog-close" id="drive-close-button" type="button" aria-label="Cerrar">
+            ×
+          </button>
+        </div>
+        <p class="drive-dialog-help">
+          Explora Mi unidad o Compartido conmigo. Marca PDF o carpetas; al seleccionar
+          una carpeta se cargarán sus PDF, incluidos los de sus subcarpetas.
+        </p>
+        <div class="drive-location-tabs" role="tablist" aria-label="Ubicaciones de Drive">
+          <button id="drive-my-drive-tab" type="button" role="tab" aria-selected="true">
+            Mi unidad
+          </button>
+          <button id="drive-shared-tab" type="button" role="tab" aria-selected="false">
+            Compartido conmigo
+          </button>
+        </div>
+        <nav class="drive-breadcrumbs" id="drive-breadcrumbs" aria-label="Ruta de Drive"></nav>
+        <form class="drive-search" id="drive-search-form" role="search">
+          <label class="sr-only" for="drive-search-input">Buscar en esta ubicación de Drive</label>
+          <input
+            class="text-input"
+            id="drive-search-input"
+            type="search"
+            placeholder="Buscar por nombre en esta ubicación"
+            autocomplete="off"
+          />
+          <button class="button button-secondary" type="submit">Buscar</button>
+          <button class="text-button drive-search-clear" id="drive-search-clear" type="button" hidden>
+            Limpiar
+          </button>
+        </form>
+        <p class="drive-dialog-status" id="drive-dialog-status" role="status" aria-live="polite"></p>
+        <ul class="drive-items" id="drive-items"></ul>
+        <button class="text-button drive-select-all" id="drive-select-all" type="button" disabled>
+          Seleccionar todos los PDF de esta búsqueda
+        </button>
+        <button class="button button-secondary drive-load-more" id="drive-load-more" type="button" hidden>
+          Cargar más
+        </button>
+        <div class="drive-dialog-footer">
+          <span id="drive-selected-count">0 seleccionados</span>
+          <div>
+            <button class="button button-quiet" id="drive-cancel-button" type="button">Cancelar</button>
+            <button class="button button-primary" id="drive-add-button" type="button" disabled>
+              Cargar seleccionados
+            </button>
+          </div>
+        </div>
+      </dialog>
 
       <section class="results-section" id="results-section" hidden>
         <div class="results-header">
